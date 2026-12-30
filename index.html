@@ -81,18 +81,18 @@ function monta(x){
  return p}
 function escolher(x){const w=S.mundo,p=monta(x);
  S.slots.push({meta:{...nova,nome:txt(w.nome),genero:txt(w.genero),tom:txt(w.tom),cenario:txt(w.cenario)+' '+txt(w.gancho),segredo:txt(w.segredo)},p,elenco:(w.personagens||[]).filter(e=>txt(e.nome)!==p.nome),racas:(w.racas||[]).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,txt(v)]))),log:[],fatos:[],resumo:'',arcos:[],cps:[],pend:null});
- S.cur=S.slots.length-1;C().est=S.est;delete S.est;delete S.mundo;save();go('Mesa')}
+ S.cur=S.slots.length-1;C().est=S.est;if(x.retrato)C().imgs={[p.nome]:x.retrato};delete S.est;delete S.mundo;save();go('Mesa')}
 let sub={nome:'',raca:'',classe:'',historia:''};
 function assumir(x){const c=C(),p=monta(x);if(!p.nome.trim()){msg='Dê um nome ao novo personagem.';return render()}
  (c.mortos||=[]).push(c.p.nome);c.fatos.push(c.p.nome+' morreu.');c.elenco=(c.elenco||[]).filter(e=>e!==x);
- c.p=p;c.morto=false;c.pend=null;c.entrada=true;draft='';sub={nome:'',raca:'',classe:'',historia:''};save();go('Mesa')}
+ c.p=p;if(x.retrato)(c.imgs||={})[p.nome]=x.retrato;c.morto=false;c.pend=null;c.entrada=true;draft='';sub={nome:'',raca:'',classe:'',historia:''};save();go('Mesa')}
 async function novosPersonagens(){const c=C();if(busy)return;busy=true;msg='';render();
  try{const r=await gemini(`Crie 3 personagens jogáveis bem diferentes para continuar este RPG: ${JSON.stringify(c.meta)}. Não repita nomes, classes nem histórias de: ${[c.p.nome,...c.mortos||[]].join(', ')}. Só JSON {"personagens":[{"nome":"","idade":"","raca":"","classe":"","aparencia":"","historia":"","habilidades":"","attrs":[7 números de 8 a 16 na ordem ${A.join(', ')}],"itens":[{"nome":"","descricao":"","dano":"","protecao":0,"peso":1}]}]}`);c.elenco=r.personagens||[];save()}catch(e){msg='Não consegui criar personagens. '+e.message}
  busy=false;render()}
 function morteUI(c){return h('div',{className:'box'},h('h2',{textContent:c.p.nome+' morreu'}),h('p',{textContent:'A história continua neste mundo. Escolha quem segue a partir daqui.'}),
  (c.elenco||[]).map(x=>h('div',{className:'box'},h('strong',{textContent:`${txt(x.nome)}, ${txt(x.raca)}, ${txt(x.classe)}`}),h('p',{textContent:txt(x.historia)}),btn('Jogar com '+txt(x.nome),()=>assumir(x),'p'))),
  !c.elenco?.length&&btn(busy?'Criando…':'Sugerir novos personagens',novosPersonagens,'p'),
- h('details',{},h('summary',{textContent:'Criar o meu'}),field(sub,'nome','Nome'),field(sub,'raca','Raça'),field(sub,'classe','Arquétipo'),field(sub,'historia','História','area'),btn('Jogar com este',()=>assumir({...sub}),'p')))}
+ h('details',{open:!!sub.nome||!!sub.retrato},h('summary',{textContent:'Criar o meu'}),geradorUI(sub,c.meta,c.est),field(sub,'nome','Nome'),field(sub,'raca','Raça'),field(sub,'classe','Arquétipo'),field(sub,'historia','História','area'),btn('Jogar com este',()=>assumir({...sub}),'p')))}
 function mundoUI(){const w=S.mundo;return h('div',{className:'box'},h('h2',{textContent:'O mestre cria o mundo'}),
  field(S,'ideia','Alguma ideia? (opcional)'),field(nova,'violencia','Violência',['moderada','leve','intensa']),field(nova,'limites','Temas a evitar'),
  btn(busy?'Criando…':w?'Criar outro mundo':'Criar mundo e história',criarMundo,'p'),
@@ -106,6 +106,7 @@ function jogarRasc(){const r=S.rasc;if(!r.nome.trim()){msg='Dê um nome ao perso
  const itens=r.itensTxt.split('\n').map(s=>s.trim()).filter(Boolean).map(n=>r.base.find(i=>i?.nome===n)||{nome:n,peso:1});
  delete S.rasc;escolher({...r,itens})}
 function editorUI(w){const r=S.rasc;return h('div',{},h('h2',{textContent:'Seu personagem neste mundo'}),
+ geradorUI(r,{nome:w.nome,genero:w.genero,tom:w.tom,cenario:w.cenario,gancho:w.gancho,racas:w.racas},S.est),
  h('div',{className:'g'},field(r,'nome','Nome'),field(r,'idade','Idade'),field(r,'raca','Raça'),field(r,'classe','Arquétipo')),
  h('small',{textContent:'Raças deste mundo: '+(w.racas||[]).map(x=>txt(x.nome)).join(', ')+'. Você também pode escrever outra.'}),
  field(r,'aparencia','Aparência','area'),field(r,'historia','História','area'),field(r,'habilidades','Habilidades e traços','area'),
@@ -190,6 +191,20 @@ function esteticaUI(alvo){const e=alvo.est||{imgs:[],clima:''};
   e.imgs.length>0&&btn(busy?'Lendo…':'Ler o clima com Gemini',()=>lerClima(alvo),'p'),
   e.clima&&field(e,'clima','Clima da campanha (pode editar)','area'),
   alvo.est&&btn('Voltar ao visual padrão',()=>{delete alvo.est;save();render()}))}
+async function gerarPersonagem(alvo,mundo,est){
+ if(busy)return;const foto=alvo.retrato,imgs=foto?[foto]:est?.imgs||[];busy=true;msg='';render();
+ try{const r=await gemini(`Crie, em ${S.cfg.idioma}, um personagem jogável original para este mundo de RPG: ${JSON.stringify(mundo)}. ${foto?'A imagem anexa mostra o personagem: baseie aparência, idade, classe, itens e personalidade no que se vê, adaptando ao mundo. Não identifique pessoas reais nem obras ou personagens existentes; dê um nome novo.':'Baseie o personagem na estética da campanha: '+(est?.clima||'veja as imagens anexas')+'.'} Ideia do jogador: ${[alvo.nome,alvo.raca,alvo.classe,alvo.historia].filter(Boolean).join(', ')||'livre'}. Só JSON {"nome":"","idade":"","raca":"","classe":"","aparencia":"","historia":"com um motivo ligado ao mundo","habilidades":"","attrs":[7 números de 8 a 16 na ordem ${A.join(', ')}],"itens":[{"nome":"","descricao":"","dano":"","protecao":0,"peso":1}]}`,imgs);
+  if(!r?.nome)throw Error('Resposta incompleta. Tente de novo.');
+  for(const k of ['nome','idade','raca','classe','aparencia','historia','habilidades'])alvo[k]=txt(r[k]);
+  alvo.attrs=A.map((a,i)=>Math.max(8,Math.min(16,+r.attrs?.[i]||10)));
+  alvo.itens=alvo.base=(r.itens||[]).filter(i=>i?.nome);alvo.itensTxt=alvo.base.map(i=>i.nome).join('\n');save()}
+ catch(e){msg='Não consegui criar o personagem. '+e.message}
+ busy=false;render()}
+function geradorUI(alvo,mundo,est){
+ const inp=h('input',{type:'file',accept:'image/*',onchange:async()=>{try{alvo.retrato=await encolhe(inp.files[0]);save()}catch(e){msg='Escolha uma imagem válida.'}render()}});
+ return h('div',{className:'box'},h('strong',{textContent:'Criar com o mestre'}),h('label',{},'Imagem do personagem (opcional)',inp),
+  alvo.retrato?.startsWith('data:image/')&&h('div',{},h('img',{className:'pic',src:alvo.retrato,alt:'personagem'}),btn('Tirar imagem',()=>{delete alvo.retrato;save();render()})),
+  alvo.retrato||est?.imgs?.length||est?.clima?btn(busy?'Criando…':alvo.retrato?'Criar a partir da imagem':'Criar a partir da estética',()=>gerarPersonagem(alvo,mundo,est),'p'):h('p',{textContent:'Envie uma imagem aqui ou defina a estética da campanha.'}))}
 const V={
 'Estética'(){return[h('h2',{textContent:'Estética da campanha'}),esteticaUI(C())]},
 'Mais'(){return MAIS.map(t=>btn(NOME[t]||t,()=>go(t),'largo'))},
