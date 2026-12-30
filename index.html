@@ -69,7 +69,7 @@ const txt=v=>Array.isArray(v)?v.join(', '):String(v??'');
 async function criarMundo(){
  if(busy)return;busy=true;msg='';render();
  try{
-  const r=await gemini(`Crie, em ${S.cfg.idioma}, um cenário e uma história originais e específicos para um RPG de texto. Ideia do jogador (vazia = surpreenda): ${S.ideia||''}. Violência ${nova.violencia}. Evite: ${nova.limites||'nada informado'}. Depois ofereça 4 personagens jogáveis bem diferentes, cada um com um motivo pessoal ligado à história. Seja original: não repita premissa, ambientação, nomes nem tipo de gancho destes mundos já criados: ${S.feitos.join(' | ')||'nenhum'}. Estética desejada: ${S.est?.clima||'livre'}. Seja conciso. Só JSON: {"nome":"","genero":"","tom":"","cenario":"o que todos sabem","gancho":"como a aventura começa","segredo":"trama oculta, antagonista e revelações","racas":[{"nome":"","descricao":"","aparencia":"","bonus":"","tracos":"","habilidades":"","mundo":""}],"personagens":[{"nome":"","idade":"","raca":"","classe":"","aparencia":"","historia":"","habilidades":"","attrs":[7 números de 8 a 16 na ordem ${A.join(', ')}],"itens":[{"nome":"","tipo":"","descricao":"","peso":1,"dano":"","protecao":0}]}]}`);
+  const r=await gemini(`Crie, em ${S.cfg.idioma}, um cenário e uma história originais e específicos para um RPG de texto. Ideia do jogador (vazia = surpreenda): ${S.ideia||''}. Violência ${nova.violencia}. Evite: ${nova.limites||'nada informado'}. Depois ofereça 4 personagens jogáveis bem diferentes, cada um com um motivo pessoal ligado à história. Seja original: não repita premissa, ambientação, nomes nem tipo de gancho destes mundos já criados: ${S.feitos.join(' | ')||'nenhum'}. Estética desejada: ${S.est?.clima||'livre'}. Seja conciso. Só JSON: {"nome":"","genero":"","tom":"","cenario":"o que todos sabem","gancho":"como a aventura começa","segredo":"trama oculta, antagonista e revelações","canone":["10 fatos imutáveis e sem contradição: geografia, época, regras de magia ou tecnologia, poderes, facções, figuras importantes"],"racas":[{"nome":"","descricao":"","aparencia":"","bonus":"","tracos":"","habilidades":"","mundo":""}],"personagens":[{"nome":"","idade":"","raca":"","classe":"","aparencia":"","historia":"","habilidades":"","attrs":[7 números de 8 a 16 na ordem ${A.join(', ')}],"itens":[{"nome":"","tipo":"","descricao":"","peso":1,"dano":"","protecao":0}]}]}`);
   if(!r||!r.cenario||!r.personagens?.length)throw 0;
   S.mundo=r;S.feitos=[...S.feitos,txt(r.nome)+': '+txt(r.gancho).slice(0,120)].slice(-10);delete S.rasc;save();
  }catch(e){msg='Não consegui criar o mundo agora. '+(e?.message||'Tente de novo.')}
@@ -80,7 +80,7 @@ function monta(x){
  for(const k of ['nome','idade','raca','classe','aparencia','historia','habilidades'])p[k]=txt(x[k]);
  return p}
 function escolher(x){const w=S.mundo,p=monta(x);
- S.slots.push({meta:{...nova,nome:txt(w.nome),genero:txt(w.genero),tom:txt(w.tom),cenario:txt(w.cenario)+' '+txt(w.gancho),segredo:txt(w.segredo)},p,elenco:(w.personagens||[]).filter(e=>txt(e.nome)!==p.nome),racas:(w.racas||[]).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,txt(v)]))),log:[],fatos:[],resumo:'',arcos:[],cps:[],pend:null});
+ S.slots.push({meta:{...nova,nome:txt(w.nome),genero:txt(w.genero),tom:txt(w.tom),cenario:txt(w.cenario)+' '+txt(w.gancho),segredo:txt(w.segredo),canone:[].concat(w.canone||[]).map(txt).join('\n')},p,elenco:(w.personagens||[]).filter(e=>txt(e.nome)!==p.nome),racas:(w.racas||[]).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,txt(v)]))),log:[],fatos:[],resumo:'',arcos:[],cps:[],pend:null});
  S.cur=S.slots.length-1;C().est=S.est;if(x.retrato)C().imgs={[p.nome]:x.retrato};delete S.est;delete S.mundo;save();go('Mesa')}
 let sub={nome:'',raca:'',classe:'',historia:''};
 function assumir(x){const c=C(),p=monta(x);if(!p.nome.trim()){msg='Dê um nome ao novo personagem.';return render()}
@@ -123,15 +123,17 @@ function enviar(nome){const i=h('input',{type:'file',accept:'image/*'});i.onchan
 function figura(nome,tipo,visual){return h('div',{className:'fig'},pic(nome),h('div',{textContent:nome+(tipo?' ('+tipo+')':'')}))}
 function sistema(c,acao){
  const words=(acao+' '+c.log.slice(-2).map(l=>l.t).join(' ')).toLowerCase().match(/\p{L}{4,}/gu)||[];
- const rel=c.fatos.map((f,i)=>({f,s:words.filter(w=>f.toLowerCase().includes(w)).length+i/c.fatos.length})).sort((a,b)=>b.s-a.s).slice(0,40).map(x=>x.f);
+ const rel=c.fatos.map((f,i)=>({f,s:words.filter(w=>f.toLowerCase().includes(w)).length+i/c.fatos.length})).sort((a,b)=>b.s-a.s).slice(0,60).map(x=>x.f);
  const {cps,log,fatos,imgs,elenco,cenas,est,...resto}=c;
  return `Você é o mestre de um RPG de mesa por texto. Escreva em ${S.cfg.idioma}, ritmo ${S.cfg.ritmo}.
 NARRAÇÃO: segunda pessoa, parágrafos curtos, detalhes sensoriais concretos e específicos, sem clichês. NPCs têm voz, desejo e segredo próprios. Nunca decida ações, pensamentos ou falas do jogador. Mostre consequências. Termine numa situação clara que peça ação, sem listar opções.
 Respeite tom, violência e limites da campanha. Revele segredos aos poucos. meta.segredo, se existir, é a trama oculta: siga-a sem contá-la diretamente. Não contradiga o cânone sem explicação na história.
-REGRAS: toda ação do jogador tem consequência concreta, boa ou ruim; nada de "nada acontece". Se houver incerteza ou risco, peça teste e declare antes o que se ganha no sucesso (seSucesso) e o que se perde no fracasso (seFracasso). d20 + modificador (piso((valor-10)/2)) + bônus de 0 a 3. CD 10, 15, 20 ou 25. O app rola; narre só até o momento da incerteza. Em RESULTADO DE TESTE, obedeça: sucesso traz ganho real; parcial, ganho com custo; fracasso, perda real que muda a situação. Se o fracasso pode ferir (inclusive ataque inimigo), preencha "perigo" com dados (1d4 leve, 1d8 sério, 2d8 mortal); o app aplica esse dano, então não o repita em hp. hp negativo só para ferimentos fora de teste. Perigos mortais devem ser avisados na cena. PV 0 é morte definitiva: narre a morte e encerre.
+REGRAS: toda ação do jogador tem consequência concreta, boa ou ruim; nada de "nada acontece". Se houver incerteza ou risco, peça teste e declare antes o que se ganha no sucesso (seSucesso) e o que se perde no fracasso (seFracasso). d20 + modificador (piso((valor-10)/2)) + bônus de 0 a 3. CD variável conforme a situação, sem repetir sempre o mesmo valor: fácil 5 a 9, médio (padrão) 10 a 15, difícil 16 a 25. Nunca passe de 25. O app rola; narre só até o momento da incerteza. Em RESULTADO DE TESTE, obedeça: sucesso traz ganho real; parcial, ganho com custo; fracasso, perda real que muda a situação. Se o fracasso pode ferir (inclusive ataque inimigo), preencha "perigo" com dados (1d4 leve, 1d8 sério, 2d8 mortal); o app aplica esse dano, então não o repita em hp. hp negativo só para ferimentos fora de teste. Perigos mortais devem ser avisados na cena. PV 0 é morte definitiva: narre a morte e encerre.
 VARIEDADE: tipos das últimas cenas: ${(c.cenas||[]).join(', ')||'nenhum'}. Não repita o tipo das duas últimas salvo se a ação exigir. Começos já usados (não imite): ${log.filter(l=>l.q==='mestre').slice(-5).map(l=>l.t.slice(0,60)).join(' | ')}. Evite repetir imagens, reviravoltas, nomes e bordões; alterne tensão, respiro, humor e descoberta sem sair do tom da campanha.
+ITENS: cada item ocupa slots (1 pequeno, 2 grande, 3 ou 4 enorme ou muito pesado). Se a narração disser que um item foi perdido, entregue, gasto ou roubado, liste-o em removerItens; se foi quebrado, em destruirItens. Item destruído não funciona. Carga acima do limite atrapalha a cena.
+COERÊNCIA: meta.canone são as leis e fatos imutáveis do mundo. Antes de narrar, confira canone, fatos e cenas recentes. Nunca mude nomes, parentescos, lugares, regras de magia ou tecnologia, nem traga mortos de volta. Registre em fatos todo dado novo e permanente.
 Se a ação for uma pergunta sobre o passado, resuma fielmente o registrado, sem avançar a cena.
-Responda SOMENTE JSON: {"narracao":"","teste":null ou {"atributo":"um de ${A.join(', ')}","cd":15,"bonus":0,"motivo":"","dano":"1d6 ou vazio","perigo":"dados ou vazio","seSucesso":"","seFracasso":""},"tipoCena":"combate, conversa, exploração, mistério, perseguição, dilema ou descanso","hp":0,"xp":0,"dinheiro":0,"entidades":[{"nome":"","tipo":"NPC, criatura ou objeto","visual":"aparência em poucas palavras"}] (só personagens, criaturas e objetos importantes que apareceram nesta cena),"novosItens":[{"nome":"","tipo":"","descricao":"","raridade":"","peso":1,"dano":"","protecao":0,"usos":"","efeitos":"","preco":0}],"removerItens":[],"condicoes":"lista completa ou null","relacoes":"lista completa ou null","reputacao":null,"fatos":["NPCs, locais, missões, promessas, dívidas, inimigos novos"],"resumo":"resumo curto atualizado da campanha","arco":"resumo do arco se acabou de encerrar, senão vazio"}
+Responda SOMENTE JSON: {"narracao":"","teste":null ou {"atributo":"um de ${A.join(', ')}","cd":15,"bonus":0,"motivo":"","dano":"1d6 ou vazio","perigo":"dados ou vazio","seSucesso":"","seFracasso":""},"tipoCena":"combate, conversa, exploração, mistério, perseguição, dilema ou descanso","hp":0,"xp":0,"dinheiro":0,"entidades":[{"nome":"","tipo":"NPC, criatura ou objeto","visual":"aparência em poucas palavras"}] (só personagens, criaturas e objetos importantes que apareceram nesta cena),"novosItens":[{"nome":"","tipo":"","descricao":"","raridade":"","peso":1,"slots":1,"dano":"","protecao":0,"usos":"","efeitos":"","preco":0}],"removerItens":["nome exato"],"destruirItens":["nome exato"],"condicoes":"lista completa ou null","relacoes":"lista completa ou null","reputacao":null,"fatos":["NPCs, locais, missões, promessas, dívidas, inimigos novos"],"resumo":"resumo curto atualizado da campanha","arco":"resumo do arco se acabou de encerrar, senão vazio"}
 ESTÉTICA DA CAMPANHA (guie ambientação, descrições e clima, sem repetir as mesmas imagens): ${est?.clima||'livre'}
 ESTADO: ${JSON.stringify(resto)}
 CÂNONE RELEVANTE: ${JSON.stringify(rel)}
@@ -142,15 +144,14 @@ async function turno(acao,mostra){
  const c=C();if(busy)return;
  busy=true;msg='';c.pend={acao,mostra};save();render();
  try{
-  const r=await gemini(sistema(c,acao));
-  if(!r||!r.narracao)throw 0;
+  const r=await gemini(sistema(c,acao),[],r=>r.narracao);
   const p=c.p;
   const ents=(Array.isArray(r.entidades)?r.entidades:[]).filter(x=>x?.nome).slice(0,4).map(x=>({nome:String(x.nome),tipo:String(x.tipo||''),visual:String(x.visual||'')}));
   c.ents||=[];for(const x of ents)if(!c.ents.some(y=>y.nome===x.nome))c.ents.push(x);
   c.log.push({q:'eu',t:mostra},{q:'mestre',t:String(r.narracao),e:ents});
   const doTeste=acao.startsWith('RESULTADO');let dh=+r.hp||0;if(doTeste&&dh<0)dh=0;p.hp=Math.max(0,Math.min(p.hpMax,p.hp+dh));p.xp+=+r.xp||0;p.dinheiro=Math.max(0,p.dinheiro+(+r.dinheiro||0));
   while(p.hp>0&&p.xp>=p.nivel*100){p.xp-=p.nivel*100;p.nivel++;p.hpMax+=4;p.hp+=4}
-  p.itens=p.itens.filter(i=>!(r.removerItens||[]).includes(i.nome)).concat((r.novosItens||[]).filter(i=>i&&i.nome));
+  inventario(c,r);
   for(const k of ['condicoes','relacoes','reputacao'])if(r[k]!=null&&r[k]!=='null')p[k]=String(r[k]);
   c.fatos.push(...(r.fatos||[]).map(String).filter(f=>f&&!c.fatos.includes(f)));
   if(r.resumo)c.resumo=String(r.resumo);if(r.arco)c.arcos.push(String(r.arco));
@@ -160,14 +161,28 @@ async function turno(acao,mostra){
  busy=false;save();render()}
 
 function rolar(){
- const c=C(),t=c.pend.teste,n=d(20),m=mod(c.p.attrs[A.indexOf(t.atributo)]),b=+t.bonus||0,tot=n+m+b;
- const res=tot>=t.cd?'sucesso':tot>=t.cd-3?'sucesso parcial':'fracasso';
+ const c=C(),t=c.pend.teste,n=d(20),m=mod(c.p.attrs[A.indexOf(t.atributo)]),b=+t.bonus||0,carga=['Força','Destreza'].includes(t.atributo)?Math.min(5,excesso(c.p)):0,cd=cdok(t.cd),tot=n+m+b-carga;
+ const res=tot>=cd?'sucesso':tot>=cd-3?'sucesso parcial':'fracasso';
  let extra='';
  if(res!=='fracasso'&&t.dano){const v=rolaDados(t.dano);if(v)extra+=`; dano causado ${v}`}
  if(res!=='sucesso'&&t.perigo){let v=rolaDados(t.perigo);if(res==='sucesso parcial')v=Math.ceil(v/2);if(v){v=Math.max(1,v-prot(c.p));c.p.hp=Math.max(0,c.p.hp-v);extra+=`; dano sofrido ${v}`;if(!c.p.hp)extra+=' (o personagem MORREU)'}}
- const txt=`${t.atributo}: d20 ${n} + ${m} + ${b} = ${tot} contra CD ${t.cd}: ${res}${extra}`;
+ const txt=`${t.atributo}: d20 ${n} + ${m} + ${b}${carga?' - '+carga+' (carga)':''} = ${tot} contra CD ${cd}: ${res}${extra}`;
  turno('RESULTADO DE TESTE ('+t.motivo+'): '+txt,'🎲 '+txt)}
 
+const tam=i=>Math.max(1,Math.min(4,Math.round(+i.slots||(+i.peso>=8?3:+i.peso>=4?2:1))));
+const usados=p=>p.itens.reduce((s,i)=>s+tam(i),0),cabe=p=>Math.max(4,8+mod(p.attrs[0])),excesso=p=>Math.max(0,usados(p)-cabe(p));
+const cdok=v=>Math.max(5,Math.min(25,Math.round(+v)||12)),nivelCD=v=>v<10?'fácil':v<=15?'médio':'difícil';
+const igual=(a,b)=>String(a).trim().toLowerCase()===String(b?.nome??b).trim().toLowerCase();
+function inventario(c,r){const p=c.p;
+ p.itens=p.itens.filter(i=>!(r.removerItens||[]).some(n=>igual(i.nome,n)));
+ for(const n of r.destruirItens||[]){const i=p.itens.find(i=>!i.destruido&&igual(i.nome,n));if(i)Object.assign(i,{nome:i.nome+' (destruído)',destruido:true,dano:'',protecao:0,usos:'',efeitos:'',preco:0})}
+ for(const i of r.novosItens||[]){if(!i?.nome)continue;
+  if(usados(p)+tam(i)<=cabe(p)+3)p.itens.push(i);else{c.fatos.push(i.nome+' ficou para trás por falta de espaço.');msg=i.nome+' não coube e ficou para trás.'}}}
+function recusar(){const t=C().pend.teste,boa=d(20)>10;
+ turno(`RECUSOU O TESTE (${t.atributo}: ${t.motivo}). O jogador decidiu não arriscar. Narre uma consequência concreta ${boa?'BOA: a cautela traz vantagem, informação ou segurança':'RUIM: a hesitação faz perder a oportunidade ou agrava a situação'}. Não peça o mesmo teste de novo.`,'Decidi não arriscar: '+t.motivo)}
+async function definirMundo(){const c=C();if(busy)return;busy=true;msg='';render();
+ try{const r=await gemini(`Defina em ${S.cfg.idioma} os fatos imutáveis deste mundo de RPG, sem contradizer o que já existe. Mundo: ${JSON.stringify(c.meta)}. Fatos já vividos: ${c.fatos.join(' | ')}. Só JSON {"canone":["até 10 frases curtas"]}`,[],r=>r.canone);c.meta.canone=[].concat(r.canone).map(String).join('\n');save()}catch(e){msg='Não consegui definir o mundo. '+e.message}
+ busy=false;render()}
 const ROT={nome:'Nome',idade:'Idade',raca:'Raça',classe:'Arquétipo',aparencia:'Aparência',historia:'História',tipo:'Tipo',descricao:'Descrição',raridade:'Raridade',peso:'Peso',dano:'Dano',protecao:'Proteção',usos:'Usos',efeitos:'Efeitos',preco:'Preço'};
 const NOME={'Linha do tempo':'História'},MAIS=['Estética','Raças','Linha do tempo','Regras','Ajustes'];
 function cores(px){
@@ -222,7 +237,7 @@ const V={
 Mesa(){const c=C(),t=c.pend&&c.pend.teste,inp=h('textarea',{value:draft,placeholder:'O que você faz?',rows:3,oninput(){draft=this.value}});
  return[h('small',{textContent:`${c.p.nome} · PV ${c.p.hp}/${c.p.hpMax} · Proteção ${prot(c.p)}`}),
  c.log.map(l=>[h('div',{className:'t'+(l.q==='eu'?' me':''),textContent:l.t}),(l.e||[]).map(x=>figura(x.nome,x.tipo,x.visual))]),
- busy?h('p',{className:'espera',textContent:'✦ O mestre está narrando…'}):c.morto||c.p.hp<=0?morteUI(c):c.entrada?btn('Entrar na história',()=>turno(`Apresente ${c.p.nome}, novo personagem do jogador, na história em andamento, após a morte de ${c.mortos.at(-1)}. As consequências anteriores continuam valendo.`,c.p.nome+' entra na história'),'p'):t?h('div',{className:'box'},`Teste de ${t.atributo}, CD ${t.cd}: ${t.motivo}. Se passar: ${t.seSucesso||'você avança'}. Se falhar: ${t.seFracasso||'há um preço'}.${t.perigo?' Risco de dano: '+t.perigo+'.':''} `,btn('Rolar d20',rolar,'p')):
+ busy?h('p',{className:'espera',textContent:'✦ O mestre está narrando…'}):c.morto||c.p.hp<=0?morteUI(c):c.entrada?btn('Entrar na história',()=>turno(`Apresente ${c.p.nome}, novo personagem do jogador, na história em andamento, após a morte de ${c.mortos.at(-1)}. As consequências anteriores continuam valendo.`,c.p.nome+' entra na história'),'p'):t?h('div',{className:'box'},`Teste de ${t.atributo}, CD ${cdok(t.cd)} (${nivelCD(cdok(t.cd))}): ${t.motivo}. Se passar: ${t.seSucesso||'você avança'}. Se falhar: ${t.seFracasso||'há um preço'}.${t.perigo?' Risco de dano: '+t.perigo+'.':''} `,btn('Rolar d20',rolar,'p'),btn('Não arriscar',recusar)):
  c.pend?h('div',{className:'box'},'Ação pendente: '+c.pend.mostra+' ',btn('Tentar de novo',()=>turno(c.pend.acao,c.pend.mostra),'p'),btn('Descartar',()=>{c.pend=null;save();render()})):
  !c.log.length?btn('Começar a aventura',()=>turno('Abra a campanha com a primeira cena.','Início da aventura'),'p'):
  h('div',{},inp,btn('Agir',()=>draft.trim()&&turno(draft.trim(),draft.trim()),'p'),' ',btn('O que aconteceu antes?',()=>turno('Pergunta: o que aconteceu antes?','O que aconteceu antes?')))]},
@@ -231,7 +246,7 @@ Ficha(){const p=C().p,novo={nome:'',tipo:'',descricao:'',raridade:'comum',peso:1
  h('div',{className:'g'},['nome','idade','raca','classe'].map(k=>field(p,k,ROT[k])),field(p,'hp','PV','number'),field(p,'hpMax','PV máximo','number'),field(p,'dinheiro','Dinheiro','number'),field(p,'reputacao','Reputação'),
  A.map((a,i)=>field(p.attrs,i,`${a} (mod ${mod(p.attrs[i])}): ${EF[i]}`,'number'))),
  ['aparencia','historia','habilidades','condicoes','relacoes','anotacoes'].map(k=>field(p,k,{habilidades:'Habilidades e traços raciais',condicoes:'Condições ativas',relacoes:'Relações com NPCs',anotacoes:'Anotações'}[k]||ROT[k],'area')),
- h('h2',{textContent:'Inventário'}),h('small',{textContent:'Peso total: '+p.itens.reduce((s,i)=>s+(+i.peso||0),0)}),
+ h('h2',{textContent:'Inventário'}),h('small',{textContent:`Slots: ${usados(p)}/${cabe(p)}${excesso(p)?' · sobrecarregado: -'+Math.min(5,excesso(p))+' em Força e Destreza':''}`}),
  p.itens.map((it,i)=>h('details',{className:'box'},h('summary',{textContent:it.nome}),pic(it.nome),h('label',{},'Minha imagem',enviar(()=>it.nome)),Object.keys(novo).map(k=>field(it,k,ROT[k])),btn('Remover item',()=>{p.itens.splice(i,1);save();render()}))),
  h('details',{className:'box'},h('summary',{textContent:'Criar item'}),h('div',{className:'g'},Object.keys(novo).map(k=>field(novo,k,ROT[k]))),btn('Adicionar',()=>{if(novo.nome){p.itens.push(novo);save();render()}}))]},
 Galeria(){const c=C(),p=c.p,novo={nome:''};c.imgs||={};
@@ -247,21 +262,27 @@ Galeria(){const c=C(),p=c.p,novo={nome:''};c.imgs||={};
  btn(busy?'Criando…':'Sugerir raça',async()=>{if(busy)return;busy=true;render();try{const r=await gemini('Sugira uma raça original de RPG coerente com '+JSON.stringify(c.meta)+'. Só JSON com chaves nome,descricao,aparencia,bonus,tracos,habilidades,mundo.');c.racas.push(r);save()}catch(e){msg='Não foi possível sugerir agora. '+e.message}busy=false;render()})]},
 'Linha do tempo'(){const c=C();return[h('h2',{textContent:'Resumo'}),h('p',{textContent:c.resumo||'A história ainda não começou.'}),
  c.arcos.map((a,i)=>h('div',{className:'box',textContent:`Arco ${i+1}: ${a}`})),
+ h('h2',{textContent:'Regras do mundo'}),field(c.meta,'canone','Fatos que o mestre nunca pode contradizer (um por linha)','area'),btn(busy?'Escrevendo…':'Completar com o mestre',definirMundo),
  h('h2',{textContent:'Fatos canônicos'}),h('ul',{},c.fatos.map(f=>h('li',{textContent:f}))),
  h('h2',{textContent:'Checkpoints'}),btn('Criar checkpoint',()=>{const{cps,imgs,est,...s}=c;cps.push(JSON.stringify(s));if(cps.length>3)cps.shift();save();render()},'p'),
  c.cps.map((s,i)=>h('div',{className:'box'},`Checkpoint ${i+1} (${JSON.parse(s).log.length/2} turnos) `,btn('Restaurar',e=>{const b=e.target;if(b.textContent==='Restaurar')return b.textContent='Confirmar: perde o que veio depois';S.slots[S.cur]={...JSON.parse(s),cps:c.cps,imgs:c.imgs,est:c.est};save();go('Mesa')}))),
  h('h2',{textContent:'Eventos'}),c.log.map((l,i)=>h('details',{},h('summary',{textContent:`${i+1}. ${l.t.slice(0,60)}`}),h('div',{className:'t',textContent:l.t}))),
  h('h2',{textContent:'Backup'}),btn('Baixar arquivo da campanha',()=>{h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(c)],{type:'application/json'})),download:'campanha.json'}).click()},'p'),]},
-'Regras'(){return[h('h2',{textContent:'Regras'}),h('ul',{},['Toda ação tem consequência, boa ou ruim.','Quando há risco, o jogo mostra o que está em jogo antes de você rolar.','Teste: d20 + modificador do atributo + bônus, contra a dificuldade (CD).','Igual ou acima da CD é sucesso. Até 3 abaixo é sucesso parcial, com custo. Abaixo disso é fracasso.','Falha em situação perigosa causa dano (metade no parcial). Sua proteção reduz o dano, no mínimo 1.','Com 0 PV o personagem morre e você escolhe outro para continuar no mesmo mundo.'].map(x=>h('li',{textContent:x})))]},
+'Regras'(){return[h('h2',{textContent:'Regras'}),h('ul',{},['Toda ação tem consequência, boa ou ruim.','Quando há risco, o jogo mostra o que está em jogo antes de você rolar.','Teste: d20 + modificador do atributo + bônus, contra a dificuldade (CD).','Igual ou acima da CD é sucesso. Até 3 abaixo é sucesso parcial, com custo. Abaixo disso é fracasso.','Falha em situação perigosa causa dano (metade no parcial). Sua proteção reduz o dano, no mínimo 1.','Dificuldade: fácil 5 a 9, média 10 a 15, difícil 16 a 25.','Você pode não arriscar um teste, e essa escolha traz uma consequência boa ou ruim.','Itens ocupam de 1 a 4 slots. Você tem 8 mais o modificador de Força; o excesso penaliza Força e Destreza, e acima de 3 slots extras o item fica para trás.','Item perdido sai do inventário; item quebrado vira destruído.','Com 0 PV o personagem morre e você escolhe outro para continuar no mesmo mundo.'].map(x=>h('li',{textContent:x})))]},
 'Ajustes'(){const g=S.cfg;const k=id=>h('input',{type:'password',value:chave(id),oninput(){try{localStorage.setItem(id,this.value.trim())}catch(e){}}});
  return[h('label',{},'Chave do Gemini (fica só neste aparelho)',k('mesa_gemini')),field(g,'fs','Tamanho do texto','number'),field(g,'ritmo','Ritmo',['equilibrado','lento e descritivo','ágil e direto']),field(g,'idioma','Idioma da narração',['português do Brasil','English','español']),btn('Aplicar',render,'p')]}};
 function imp(){const t=h('textarea',{placeholder:'Cole o backup ou escolha o arquivo'}),f=h('input',{type:'file',accept:'.json,application/json',onchange:async()=>{t.value=await f.files[0].text()}});return h('details',{},h('summary',{textContent:'Importar campanha'}),f,t,btn('Importar',()=>{try{const c=JSON.parse(t.value);if(!c.meta||!c.p.attrs||!c.p.itens||!c.log||!c.fatos||!c.racas||!c.arcos||!c.cps)throw 0;S.slots.push(c);save();msg='Campanha importada.'}catch(e){msg='JSON inválido: cole a exportação completa.'}render()}))}
-async function chamar(modelos,corpo){const key=chave('mesa_gemini');if(!key)throw Error('Cole sua chave do Gemini em Mais → Ajustes.');
+async function chamar(modelos,corpo){const key=chave('mesa_gemini');if(!key)throw Object.assign(Error('Cole sua chave do Gemini em Mais → Ajustes.'),{final:true});
  let r;for(const m of modelos){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(corpo),signal:AbortSignal.timeout(90000)});
   if(![404,429,503].includes(r.status))break}
- if(!r.ok)throw Error(r.status===429?'Limite de uso atingido. Espere um pouco e tente de novo.':`Gemini respondeu com erro ${r.status}. Confira sua chave em Ajustes.`);
+ if(!r.ok)throw Object.assign(Error(r.status===429?'Limite de uso atingido. Espere um pouco e tente de novo.':`Gemini respondeu com erro ${r.status}. Confira sua chave em Ajustes.`),{final:[400,401,403,404].includes(r.status)});
  return r.json()}
-async function gemini(prompt,imgs=[]){const j=await chamar(['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt},...imgs.map(u=>({inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}))]}],generationConfig:{responseMimeType:'application/json'}});
+async function gemini(prompt,imgs=[],valido=r=>r){
+ for(let n=0;;n++){try{const r=await pedir(prompt,imgs);if(!r||!valido(r))throw Error('Resposta incompleta do Gemini.');return r}
+  catch(e){if(e.final||n>=3)throw e;
+   const el=document.querySelector?.('.espera');if(el)el.textContent=`✦ Falhou, tentando de novo (${n+1} de 3)…`;
+   await new Promise(ok=>setTimeout(ok,globalThis.PAUSA??2000*2**n))}}}
+async function pedir(prompt,imgs){const j=await chamar(['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt},...imgs.map(u=>({inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}))]}],generationConfig:{responseMimeType:'application/json'}});
  const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
  if(!t)throw Error('O Gemini bloqueou ou não completou a resposta. Tente reescrever a ação.');
  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
