@@ -33,6 +33,11 @@ main>small{display:block;position:sticky;top:0;z-index:2;background:var(--y);col
 .pic{width:100%;aspect-ratio:1;object-fit:cover;border:3px solid var(--y);display:grid;place-items:center;font:3rem Anton,Impact,sans-serif;color:var(--y);background:repeating-radial-gradient(circle,transparent 0 7px,#e8b93c33 7px 10px)}
 .fig{display:inline-block;width:calc(50% - .4rem);margin:.2rem;vertical-align:top;text-align:center;font-size:.8rem}
 details>.pic{max-width:12rem}
+.aviso{position:fixed;left:.7rem;right:.7rem;bottom:calc(env(safe-area-inset-bottom,0px) + 5rem);z-index:8;background:var(--ink);color:var(--bg);font-weight:600;padding:.7rem;border:3px solid var(--y)}
+nav button{padding-inline:.3rem}.largo{display:block;width:100%;margin:.6rem 0}
+.t{scroll-margin-top:3rem}summary{padding:.5rem 0;cursor:pointer}
+.espera{animation:p 1s ease-in-out infinite alternate}@keyframes p{to{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.espera{animation:none}}
 </style></head><body><main id="app"></main>
 <script>
 const A=['Força','Destreza','Constituição','Inteligência','Sabedoria','Carisma','Percepção'];
@@ -44,7 +49,7 @@ const C=()=>S.slots[S.cur];
 const chave=id=>{try{return localStorage.getItem(id)||''}catch(e){return ''}};
 const mod=v=>Math.floor((v-10)/2),d=n=>1+Math.floor(Math.random()*n);
 const prot=p=>p.itens.reduce((s,i)=>s+(+i.protecao||0),0);
-S.cfg.auto??='desligadas';S.feitos??=[];
+delete S.cfg.auto;try{localStorage.removeItem('mesa_gemini_img')}catch(e){}S.feitos??=[];
 const rolaDados=t=>{const x=/^\s*(\d+)d(\d+)\s*([+-]\s*\d+)?/.exec(t||'');if(!x)return 0;let s=x[3]?+x[3].replace(/\s/g,''):0;for(let i=0;i<Math.min(+x[1],20);i++)s+=d(+x[2]);return Math.max(0,s)};
 function h(t,p,...k){const e=document.createElement(t);Object.assign(e,p||{});e.append(...k.flat().filter(x=>x!=null&&x!==false));return e}
 const btn=(t,f,c)=>h('button',{textContent:t,onclick:f,className:c||''});
@@ -108,25 +113,13 @@ function editorUI(w){const r=S.rasc;return h('div',{},h('h2',{textContent:'Seu p
  h('p',{textContent:'Atributos, de 8 a 16'}),h('div',{className:'g'},A.map((a,i)=>field(r.attrs,i,`${a}: ${EF[i]}`,'number'))),
  btn('Jogar com este personagem',jogarRasc,'p'),' ',btn('Voltar às sugestões',()=>{delete S.rasc;msg='';save();render()}))}
 
-const tentadas=new Set();let fila=Promise.resolve();
 async function encolhe(blob){const b=await createImageBitmap(blob),k=Math.min(1,384/Math.max(b.width,b.height)),cv=h('canvas',{width:b.width*k,height:b.height*k});
  cv.getContext('2d').drawImage(b,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.75)}
-async function gerarImagem(c,nome,visual){
- const j=await chamar('mesa_gemini_img',['gemini-nano-banana-3'],{contents:[{role:'user',parts:[{text:`Ilustração quadrada de RPG, ${c.meta.genero}, estilo pôster vintage em preto e amarelo-mostarda, retícula e grão de impressão, sem texto e sem violência gráfica: ${nome}. ${visual||''}`}]}]},'imagens');
- const im=j.candidates?.[0]?.content?.parts?.filter(x=>x.inlineData&&!x.thought).pop()?.inlineData;
- if(!im)throw Error('O Gemini não devolveu imagem. Mude a descrição e tente de novo.');
- (c.imgs||={})[nome]=await encolhe(await(await fetch(`data:${im.mimeType};base64,${im.data}`)).blob());save()}
-function pic(nome,visual){const c=C();c.imgs||={};
- const url=Object.hasOwn(c.imgs,nome)?String(c.imgs[nome]):'';
- if(url.startsWith('data:image/'))return h('img',{className:'pic',alt:nome,src:url});
- const id=S.cur+':'+nome;
- if(S.cfg.auto==='ligadas'&&chave('mesa_gemini_img')&&!tentadas.has(id)){tentadas.add(id);fila=fila.then(()=>gerarImagem(c,nome,visual)).then(render).catch(e=>{msg=e.message;render()})}
- return h('span',{className:'pic',textContent:(nome||'?')[0]})}
+function pic(nome){const c=C(),url=Object.hasOwn(c.imgs||={},nome)?String(c.imgs[nome]):'';
+ return url.startsWith('data:image/')?h('img',{className:'pic',alt:nome,src:url}):h('span',{className:'pic',textContent:(nome||'?')[0]})}
 function enviar(nome){const i=h('input',{type:'file',accept:'image/*'});i.onchange=async()=>{try{if(!nome())throw 0;
  (C().imgs||={})[nome()]=await encolhe(i.files[0]);save();msg='Imagem vinculada.'}catch(e){msg='Escreva o nome e escolha uma imagem válida.'}render()};return i}
-async function desenhar(nome,visual){if(busy)return;busy=true;msg='';render();
- try{await gerarImagem(C(),nome,visual)}catch(e){msg='Não deu para gerar a imagem. '+e.message}busy=false;render()}
-function figura(nome,tipo,visual){return h('div',{className:'fig'},pic(nome,visual),h('div',{textContent:nome+(tipo?' ('+tipo+')':'')}))}
+function figura(nome,tipo,visual){return h('div',{className:'fig'},pic(nome),h('div',{textContent:nome+(tipo?' ('+tipo+')':'')}))}
 function sistema(c,acao){
  const words=(acao+' '+c.log.slice(-2).map(l=>l.t).join(' ')).toLowerCase().match(/\p{L}{4,}/gu)||[];
  const rel=c.fatos.map((f,i)=>({f,s:words.filter(w=>f.toLowerCase().includes(w)).length+i/c.fatos.length})).sort((a,b)=>b.s-a.s).slice(0,40).map(x=>x.f);
@@ -173,66 +166,77 @@ function rolar(){
  const txt=`${t.atributo}: d20 ${n} + ${m} + ${b} = ${tot} contra CD ${t.cd}: ${res}${extra}`;
  turno('RESULTADO DE TESTE ('+t.motivo+'): '+txt,'🎲 '+txt)}
 
+const ROT={nome:'Nome',idade:'Idade',raca:'Raça',classe:'Arquétipo',aparencia:'Aparência',historia:'História',tipo:'Tipo',descricao:'Descrição',raridade:'Raridade',peso:'Peso',dano:'Dano',protecao:'Proteção',usos:'Usos',efeitos:'Efeitos',preco:'Preço'};
+const NOME={'Linha do tempo':'História'},MAIS=['Raças','Linha do tempo','Regras','Ajustes'];
 const V={
+'Mais'(){return MAIS.map(t=>btn(NOME[t]||t,()=>go(t),'largo'))},
 'Início'(){return[h('h1',{textContent:'Mestre de Mesa'}),
+ !chave('mesa_gemini')&&h('div',{className:'box'},'Para jogar, primeiro cole sua chave do Gemini.',btn('Configurar chave',()=>go('Ajustes'),'p')),
  S.slots.map((c,i)=>{const del=btn('Excluir',()=>{if(del.textContent==='Excluir')return del.textContent='Confirmar exclusão';S.slots.splice(i,1);S.cur=null;save();render()});return h('div',{className:'box'},c.meta.nome+' · '+c.p.nome+' ',btn('Continuar',()=>{S.cur=i;save();go('Mesa')},'p'),' ',del)}),
  mundoUI(),
- h('h2',{textContent:'Ou crie tudo você'}),
+ h('details',{className:'box'},h('summary',{textContent:'Criar tudo do meu jeito'}),
  h('div',{className:'g'},field(nova,'nome','Nome da campanha'),field(nova,'genero','Gênero'),field(nova,'tom','Tom'),field(nova,'violencia','Violência',['leve','moderada','intensa']),field(nova,'duracao','Duração',['aventura única','campanha curta','campanha longa'])),
  field(nova,'cenario','Cenário','area'),field(nova,'limites','Temas a evitar','area'),
  h('h2',{textContent:'Seu personagem'}),
  h('div',{className:'g'},field(pj,'nome','Nome'),field(pj,'idade','Idade'),field(pj,'raca','Raça (livre)'),field(pj,'classe','Arquétipo')),
- field(pj,'aparencia','Aparência','area'),field(pj,'historia','História curta','area'),btn('Criar campanha',criar,'p'),imp()]},
-Mesa(){const c=C(),t=c.pend&&c.pend.teste,inp=h('textarea',{value:draft,placeholder:'O que você faz?',oninput(){draft=this.value}});
+ field(pj,'aparencia','Aparência','area'),field(pj,'historia','História curta','area'),btn('Criar campanha',criar,'p')),imp()]},
+Mesa(){const c=C(),t=c.pend&&c.pend.teste,inp=h('textarea',{value:draft,placeholder:'O que você faz?',rows:3,oninput(){draft=this.value}});
  return[h('small',{textContent:`${c.p.nome} · PV ${c.p.hp}/${c.p.hpMax} · Proteção ${prot(c.p)}`}),
  c.log.map(l=>[h('div',{className:'t'+(l.q==='eu'?' me':''),textContent:l.t}),(l.e||[]).map(x=>figura(x.nome,x.tipo,x.visual))]),
- busy?h('p',{textContent:'O mestre está narrando…'}):c.morto||c.p.hp<=0?morteUI(c):c.entrada?btn('Entrar na história',()=>turno(`Apresente ${c.p.nome}, novo personagem do jogador, na história em andamento, após a morte de ${c.mortos.at(-1)}. As consequências anteriores continuam valendo.`,c.p.nome+' entra na história'),'p'):t?h('div',{className:'box'},`Teste de ${t.atributo}, CD ${t.cd}: ${t.motivo}. Se passar: ${t.seSucesso||'você avança'}. Se falhar: ${t.seFracasso||'há um preço'}.${t.perigo?' Risco de dano: '+t.perigo+'.':''} `,btn('Rolar d20',rolar,'p')):
+ busy?h('p',{className:'espera',textContent:'✦ O mestre está narrando…'}):c.morto||c.p.hp<=0?morteUI(c):c.entrada?btn('Entrar na história',()=>turno(`Apresente ${c.p.nome}, novo personagem do jogador, na história em andamento, após a morte de ${c.mortos.at(-1)}. As consequências anteriores continuam valendo.`,c.p.nome+' entra na história'),'p'):t?h('div',{className:'box'},`Teste de ${t.atributo}, CD ${t.cd}: ${t.motivo}. Se passar: ${t.seSucesso||'você avança'}. Se falhar: ${t.seFracasso||'há um preço'}.${t.perigo?' Risco de dano: '+t.perigo+'.':''} `,btn('Rolar d20',rolar,'p')):
  c.pend?h('div',{className:'box'},'Ação pendente: '+c.pend.mostra+' ',btn('Tentar de novo',()=>turno(c.pend.acao,c.pend.mostra),'p'),btn('Descartar',()=>{c.pend=null;save();render()})):
  !c.log.length?btn('Começar a aventura',()=>turno('Abra a campanha com a primeira cena.','Início da aventura'),'p'):
  h('div',{},inp,btn('Agir',()=>draft.trim()&&turno(draft.trim(),draft.trim()),'p'),' ',btn('O que aconteceu antes?',()=>turno('Pergunta: o que aconteceu antes?','O que aconteceu antes?')))]},
 Ficha(){const p=C().p,novo={nome:'',tipo:'',descricao:'',raridade:'comum',peso:1,dano:'',protecao:0,usos:'',efeitos:'',preco:0};
  return[figura(p.nome,'',p.raca+' '+p.classe+' '+p.aparencia),h('p',{textContent:`Proteção ${prot(p)} · Iniciativa ${mod(p.attrs[1])} · Nível ${p.nivel} (${p.xp} XP)`}),
- h('div',{className:'g'},['nome','idade','raca','classe'].map(k=>field(p,k,k)),field(p,'hp','PV','number'),field(p,'hpMax','PV máximo','number'),field(p,'dinheiro','Dinheiro','number'),field(p,'reputacao','Reputação'),
+ h('div',{className:'g'},['nome','idade','raca','classe'].map(k=>field(p,k,ROT[k])),field(p,'hp','PV','number'),field(p,'hpMax','PV máximo','number'),field(p,'dinheiro','Dinheiro','number'),field(p,'reputacao','Reputação'),
  A.map((a,i)=>field(p.attrs,i,`${a} (mod ${mod(p.attrs[i])}): ${EF[i]}`,'number'))),
- ['aparencia','historia','habilidades','condicoes','relacoes','anotacoes'].map(k=>field(p,k,{habilidades:'Habilidades e traços raciais',condicoes:'Condições ativas',relacoes:'Relações com NPCs',anotacoes:'Anotações'}[k]||k,'area')),
+ ['aparencia','historia','habilidades','condicoes','relacoes','anotacoes'].map(k=>field(p,k,{habilidades:'Habilidades e traços raciais',condicoes:'Condições ativas',relacoes:'Relações com NPCs',anotacoes:'Anotações'}[k]||ROT[k],'area')),
  h('h2',{textContent:'Inventário'}),h('small',{textContent:'Peso total: '+p.itens.reduce((s,i)=>s+(+i.peso||0),0)}),
- p.itens.map((it,i)=>h('details',{className:'box'},h('summary',{textContent:it.nome}),pic(it.nome,it.descricao),h('label',{},'Minha imagem',enviar(()=>it.nome)),Object.keys(novo).map(k=>field(it,k,k)),btn('Remover item',()=>{p.itens.splice(i,1);save();render()}))),
- h('details',{className:'box'},h('summary',{textContent:'Criar item'}),h('div',{className:'g'},Object.keys(novo).map(k=>field(novo,k,k))),btn('Adicionar',()=>{if(novo.nome){p.itens.push(novo);save();render()}}))]},
+ p.itens.map((it,i)=>h('details',{className:'box'},h('summary',{textContent:it.nome}),pic(it.nome),h('label',{},'Minha imagem',enviar(()=>it.nome)),Object.keys(novo).map(k=>field(it,k,ROT[k])),btn('Remover item',()=>{p.itens.splice(i,1);save();render()}))),
+ h('details',{className:'box'},h('summary',{textContent:'Criar item'}),h('div',{className:'g'},Object.keys(novo).map(k=>field(novo,k,ROT[k]))),btn('Adicionar',()=>{if(novo.nome){p.itens.push(novo);save();render()}}))]},
 Galeria(){const c=C(),p=c.p,novo={nome:''};c.imgs||={};
  const todos=[{nome:p.nome,tipo:'você',visual:p.aparencia},...p.itens.map(i=>({nome:i.nome,tipo:'item',visual:i.descricao})),...(c.ents||[])];
  for(const nome of Object.keys(c.imgs))if(!todos.some(x=>x.nome===nome))todos.push({nome,tipo:'',visual:''});
  return[h('div',{className:'box'},h('h2',{textContent:'Adicionar minha imagem'}),field(novo,'nome','Nome do personagem, criatura ou objeto'),enviar(()=>novo.nome.trim())),
  todos.map(x=>h('div',{className:'box'},figura(x.nome,x.tipo,x.visual),h('label',{},'Vincular minha imagem',enviar(()=>x.nome)),
- btn(busy?'Aguarde…':'Gerar com Gemini',()=>desenhar(x.nome,x.visual)),' ',c.imgs[x.nome]&&btn('Remover imagem',()=>{delete c.imgs[x.nome];save();render()})))]},
+ c.imgs[x.nome]&&btn('Remover imagem',()=>{delete c.imgs[x.nome];save();render()})))]},
 'Raças'(){const c=C();return[h('p',{textContent:'Biblioteca desta campanha. Os bônus são aplicados por você nos atributos da ficha.'}),
  c.racas.map((r,i)=>h('details',{className:'box',open:!r.nome},h('summary',{textContent:r.nome||'Nova raça'}),[['nome','Nome'],['descricao','Descrição'],['aparencia','Aparência e cultura'],['bonus','Bônus e penalidades'],['tracos','Traços raciais'],['habilidades','Habilidades únicas'],['mundo','Relação com o mundo']].map(([k,l])=>field(r,k,l,k==='nome'?'':'area')),
  btn('Usar no personagem',()=>{c.p.raca=r.nome;save();go('Ficha')}),btn('Excluir raça',()=>{c.racas.splice(i,1);save();render()}))),
  btn('Criar raça',()=>{c.racas.push({nome:''});render()},'p'),' ',
- btn(busy?'Criando…':'Sugerir raça',async()=>{if(!sample||busy)return;busy=true;render();try{const r=await sample.json('Sugira uma raça original de RPG coerente com '+JSON.stringify(c.meta)+'. Só JSON com chaves nome,descricao,aparencia,bonus,tracos,habilidades,mundo.',{cache:false});c.racas.push(r);save()}catch(e){msg='Não foi possível sugerir agora.'}busy=false;render()})]},
+ btn(busy?'Criando…':'Sugerir raça',async()=>{if(busy)return;busy=true;render();try{const r=await gemini('Sugira uma raça original de RPG coerente com '+JSON.stringify(c.meta)+'. Só JSON com chaves nome,descricao,aparencia,bonus,tracos,habilidades,mundo.');c.racas.push(r);save()}catch(e){msg='Não foi possível sugerir agora. '+e.message}busy=false;render()})]},
 'Linha do tempo'(){const c=C();return[h('h2',{textContent:'Resumo'}),h('p',{textContent:c.resumo||'A história ainda não começou.'}),
  c.arcos.map((a,i)=>h('div',{className:'box',textContent:`Arco ${i+1}: ${a}`})),
  h('h2',{textContent:'Fatos canônicos'}),h('ul',{},c.fatos.map(f=>h('li',{textContent:f}))),
  h('h2',{textContent:'Checkpoints'}),btn('Criar checkpoint',()=>{const{cps,imgs,...s}=c;cps.push(JSON.stringify(s));if(cps.length>3)cps.shift();save();render()},'p'),
- c.cps.map((s,i)=>h('div',{className:'box'},`Checkpoint ${i+1} (${JSON.parse(s).log.length/2} turnos) `,btn('Restaurar',()=>{S.slots[S.cur]={...JSON.parse(s),cps:c.cps,imgs:c.imgs};save();go('Mesa')}))),
+ c.cps.map((s,i)=>h('div',{className:'box'},`Checkpoint ${i+1} (${JSON.parse(s).log.length/2} turnos) `,btn('Restaurar',e=>{const b=e.target;if(b.textContent==='Restaurar')return b.textContent='Confirmar: perde o que veio depois';S.slots[S.cur]={...JSON.parse(s),cps:c.cps,imgs:c.imgs};save();go('Mesa')}))),
  h('h2',{textContent:'Eventos'}),c.log.map((l,i)=>h('details',{},h('summary',{textContent:`${i+1}. ${l.t.slice(0,60)}`}),h('div',{className:'t',textContent:l.t}))),
- h('h2',{textContent:'Exportar JSON'}),h('small',{textContent:'Selecione tudo, copie e guarde em um arquivo.'}),h('textarea',{readOnly:true,value:JSON.stringify(c),onfocus(){this.select()}})]},
+ h('h2',{textContent:'Backup'}),btn('Baixar arquivo da campanha',()=>{h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(c)],{type:'application/json'})),download:'campanha.json'}).click()},'p'),]},
 'Regras'(){return[h('h2',{textContent:'Regras'}),h('ul',{},['Toda ação tem consequência, boa ou ruim.','Quando há risco, o jogo mostra o que está em jogo antes de você rolar.','Teste: d20 + modificador do atributo + bônus, contra a dificuldade (CD).','Igual ou acima da CD é sucesso. Até 3 abaixo é sucesso parcial, com custo. Abaixo disso é fracasso.','Falha em situação perigosa causa dano (metade no parcial). Sua proteção reduz o dano, no mínimo 1.','Com 0 PV o personagem morre e você escolhe outro para continuar no mesmo mundo.'].map(x=>h('li',{textContent:x})))]},
 'Ajustes'(){const g=S.cfg;const k=id=>h('input',{type:'password',value:chave(id),oninput(){try{localStorage.setItem(id,this.value.trim())}catch(e){}}});
- return[field(g,'auto','Imagens automáticas',['desligadas','ligadas']),h('label',{},'Chave do Gemini para narração (fica neste aparelho)',k('mesa_gemini')),h('label',{},'Chave do Gemini para imagens (exige plano pago)',k('mesa_gemini_img')),field(g,'fs','Tamanho do texto','number'),field(g,'ritmo','Ritmo',['equilibrado','lento e descritivo','ágil e direto']),field(g,'idioma','Idioma da narração',['português do Brasil','English','español']),btn('Aplicar',render,'p')]}};
-function imp(){const t=h('textarea',{placeholder:'Cole aqui o JSON exportado'});return h('details',{},h('summary',{textContent:'Importar campanha'}),t,btn('Importar',()=>{try{const c=JSON.parse(t.value);if(!c.meta||!c.p.attrs||!c.p.itens||!c.log||!c.fatos||!c.racas||!c.arcos||!c.cps)throw 0;S.slots.push(c);save();msg='Campanha importada.'}catch(e){msg='JSON inválido: cole a exportação completa.'}render()}))}
-async function chamar(id,modelos,corpo,uso){const key=chave(id);if(!key)throw Error(`Cole sua chave do Gemini para ${uso} em Ajustes.`);
+ return[h('label',{},'Chave do Gemini (fica só neste aparelho)',k('mesa_gemini')),field(g,'fs','Tamanho do texto','number'),field(g,'ritmo','Ritmo',['equilibrado','lento e descritivo','ágil e direto']),field(g,'idioma','Idioma da narração',['português do Brasil','English','español']),btn('Aplicar',render,'p')]}};
+function imp(){const t=h('textarea',{placeholder:'Cole o backup ou escolha o arquivo'}),f=h('input',{type:'file',accept:'.json,application/json',onchange:async()=>{t.value=await f.files[0].text()}});return h('details',{},h('summary',{textContent:'Importar campanha'}),f,t,btn('Importar',()=>{try{const c=JSON.parse(t.value);if(!c.meta||!c.p.attrs||!c.p.itens||!c.log||!c.fatos||!c.racas||!c.arcos||!c.cps)throw 0;S.slots.push(c);save();msg='Campanha importada.'}catch(e){msg='JSON inválido: cole a exportação completa.'}render()}))}
+async function chamar(modelos,corpo){const key=chave('mesa_gemini');if(!key)throw Error('Cole sua chave do Gemini em Mais → Ajustes.');
  let r;for(const m of modelos){r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(corpo),signal:AbortSignal.timeout(90000)});
   if(![404,429,503].includes(r.status))break}
- if(!r.ok)throw Error(r.status===429?'Limite de uso atingido. Espere um pouco e tente de novo.':`Gemini respondeu com erro ${r.status}. Confira a chave de ${uso} em Ajustes.`);
+ if(!r.ok)throw Error(r.status===429?'Limite de uso atingido. Espere um pouco e tente de novo.':`Gemini respondeu com erro ${r.status}. Confira sua chave em Ajustes.`);
  return r.json()}
-async function gemini(prompt){const j=await chamar('mesa_gemini',['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}},'narração');
+async function gemini(prompt){const j=await chamar(['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}});
  const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
  if(!t)throw Error('O Gemini bloqueou ou não completou a resposta. Tente reescrever a ação.');
  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+let visto='';
 function render(){
  document.documentElement.style.setProperty('--fs',Math.max(14,Math.min(28,S.cfg.fs||18))+'px');
- if(!C()&&tab!=='Ajustes'&&tab!=='Regras')tab='Início';
- const tabs=C()?Object.keys(V):['Início','Regras','Ajustes'];
- document.getElementById('app').replaceChildren(h('nav',{},tabs.map(t=>btn(t,()=>go(t),t===tab?'p':''))),h('p',{textContent:msg,role:'status'}),...V[tab]().flat(3).filter(Boolean))}
+ if(!C()&&!['Regras','Ajustes'].includes(tab))tab='Início';
+ const tabs=C()?['Início','Mesa','Ficha','Galeria','Mais']:['Início','Regras','Ajustes'];
+ const ativa=t=>t===tab||t==='Mais'&&C()&&MAIS.includes(tab);
+ const aviso=msg&&h('div',{className:'aviso',role:'status',onclick(){msg='';this.remove()}},msg+'  ✕');
+ document.getElementById('app').replaceChildren(...[h('nav',{},tabs.map(t=>btn(t,()=>go(t),ativa(t)?'p':''))),...V[tab]().flat(3),aviso].filter(Boolean));
+ const agora=tab+S.cur+(C()?.log.length||0)+busy;
+ if(agora!==visto){const novaAba=!visto.startsWith(tab);visto=agora;
+  if(tab==='Mesa'&&C()?.log.length)[...document.querySelectorAll?.(busy?'.espera':'.t:not(.me)')||[]].pop()?.scrollIntoView({block:'start'});
+  else if(novaAba)globalThis.scrollTo?.(0,0)}}
 render();
 </script></body></html>
