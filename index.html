@@ -123,8 +123,8 @@ function enviar(nome){const i=h('input',{type:'file',accept:'image/*'});i.onchan
 function figura(nome,tipo,visual){return h('div',{className:'fig'},pic(nome),h('div',{textContent:nome+(tipo?' ('+tipo+')':'')}))}
 function sistema(c,acao){
  const words=(acao+' '+c.log.slice(-2).map(l=>l.t).join(' ')).toLowerCase().match(/\p{L}{4,}/gu)||[];
- const rel=c.fatos.map((f,i)=>({f,s:words.filter(w=>f.toLowerCase().includes(w)).length+i/c.fatos.length})).sort((a,b)=>b.s-a.s).slice(0,60).map(x=>x.f);
- const {cps,log,fatos,imgs,elenco,cenas,est,...resto}=c;
+ const rel=c.fatos.map((f,i)=>({f,s:words.filter(w=>f.toLowerCase().includes(w)).length+i/c.fatos.length})).sort((a,b)=>b.s-a.s).slice(0,15).map(x=>x.f);
+ const {cps,log,fatos,imgs,elenco,cenas,est,cronica,fichas,ents,...resto}=c;
  return `Você é o mestre de um RPG de mesa por texto. Escreva em ${S.cfg.idioma}, ritmo ${S.cfg.ritmo}.
 NARRAÇÃO: segunda pessoa, parágrafos curtos, detalhes sensoriais concretos e específicos, sem clichês. NPCs têm voz, desejo e segredo próprios. Nunca decida ações, pensamentos ou falas do jogador. Mostre consequências. Termine numa situação clara que peça ação, sem listar opções.
 Respeite tom, violência e limites da campanha. Revele segredos aos poucos. meta.segredo, se existir, é a trama oculta: siga-a sem contá-la diretamente. Não contradiga o cânone sem explicação na história.
@@ -132,22 +132,67 @@ REGRAS: toda ação do jogador tem consequência concreta, boa ou ruim; nada de 
 VARIEDADE: tipos das últimas cenas: ${(c.cenas||[]).join(', ')||'nenhum'}. Não repita o tipo das duas últimas salvo se a ação exigir. Começos já usados (não imite): ${log.filter(l=>l.q==='mestre').slice(-5).map(l=>l.t.slice(0,60)).join(' | ')}. Evite repetir imagens, reviravoltas, nomes e bordões; alterne tensão, respiro, humor e descoberta sem sair do tom da campanha.
 ITENS: cada item ocupa slots (1 pequeno, 2 grande, 3 ou 4 enorme ou muito pesado). Se a narração disser que um item foi perdido, entregue, gasto ou roubado, liste-o em removerItens; se foi quebrado, em destruirItens. Item destruído não funciona. Carga acima do limite atrapalha a cena.
 COERÊNCIA: meta.canone são as leis e fatos imutáveis do mundo. Antes de narrar, confira canone, fatos e cenas recentes. Nunca mude nomes, parentescos, lugares, regras de magia ou tecnologia, nem traga mortos de volta. Registre em fatos todo dado novo e permanente.
+CÂNONE VIVIDO: tudo o que já foi narrado é verdade definitiva. Os ACONTECIMENTOS e fatos abaixo nunca podem ser contradito, apagado ou reescrito. O que muda só muda por um novo acontecimento explicado na cena.
 Se a ação for uma pergunta sobre o passado, resuma fielmente o registrado, sem avançar a cena.
-Responda SOMENTE JSON: {"narracao":"","teste":null ou {"atributo":"um de ${A.join(', ')}","cd":15,"bonus":0,"motivo":"","dano":"1d6 ou vazio","perigo":"dados ou vazio","seSucesso":"","seFracasso":""},"tipoCena":"combate, conversa, exploração, mistério, perseguição, dilema ou descanso","hp":0,"xp":0,"dinheiro":0,"entidades":[{"nome":"","tipo":"NPC, criatura ou objeto","visual":"aparência em poucas palavras"}] (só personagens, criaturas e objetos importantes que apareceram nesta cena),"novosItens":[{"nome":"","tipo":"","descricao":"","raridade":"","peso":1,"slots":1,"dano":"","protecao":0,"usos":"","efeitos":"","preco":0}],"removerItens":["nome exato"],"destruirItens":["nome exato"],"condicoes":"lista completa ou null","relacoes":"lista completa ou null","reputacao":null,"fatos":["NPCs, locais, missões, promessas, dívidas, inimigos novos"],"resumo":"resumo curto atualizado da campanha","arco":"resumo do arco se acabou de encerrar, senão vazio"}
+Responda SOMENTE JSON: {"narracao":"","acontecimento":"o que de fato aconteceu nesta cena, com nomes, lugares, mortes, perdas e promessas, em até 35 palavras","presentes":["nomes de quem está vivo e agindo nesta cena"],"itensUsados":["itens do inventário usados nesta cena"],"fichas":[{"nome":"","tipo":"pessoa, lugar ou objeto","vivo":true,"estado":"em poucas palavras","local":""}] (só quem é novo ou mudou),"teste":null ou {"atributo":"um de ${A.join(', ')}","cd":15,"bonus":0,"motivo":"","dano":"1d6 ou vazio","perigo":"dados ou vazio","seSucesso":"","seFracasso":""},"tipoCena":"combate, conversa, exploração, mistério, perseguição, dilema ou descanso","hp":0,"xp":0,"dinheiro":0,"entidades":[{"nome":"","tipo":"NPC, criatura ou objeto","visual":"aparência em poucas palavras"}] (só personagens, criaturas e objetos importantes que apareceram nesta cena),"novosItens":[{"nome":"","tipo":"","descricao":"","raridade":"","peso":1,"slots":1,"dano":"","protecao":0,"usos":"","efeitos":"","preco":0}],"removerItens":["nome exato"],"destruirItens":["nome exato"],"condicoes":"lista completa ou null","relacoes":"lista completa ou null","reputacao":null,"fatos":["NPCs, locais, missões, promessas, dívidas, inimigos novos"],"resumo":"resumo curto atualizado da campanha","arco":"resumo do arco se acabou de encerrar, senão vazio"}
 ESTÉTICA DA CAMPANHA (guie ambientação, descrições e clima, sem repetir as mesmas imagens): ${est?.clima||'livre'}
 ESTADO: ${JSON.stringify(resto)}
 CÂNONE RELEVANTE: ${JSON.stringify(rel)}
+ACONTECIMENTOS: ${JSON.stringify(relevantes(c.cronica||[],acao+' '+log.slice(-2).map(l=>l.t).join(' '),4,4))}
+FICHAS DA CENA (verdade atual): ${JSON.stringify(fichasDaCena(c,acao+' '+log.slice(-4).map(l=>l.t).join(' ')))}
 CENAS RECENTES: ${JSON.stringify(log.slice(-8))}
 AÇÃO: ${acao}`}
 
+function relevantes(lista,texto,n,recentes){
+ const pal=t=>new Set(String(t).toLowerCase().match(/\p{L}{4,}/gu)||[]),alvo=pal(texto),ps=lista.map(pal),df={};
+ for(const p of ps)for(const w of p)df[w]=(df[w]||0)+1;
+ const ult=lista.length-recentes,melhores=new Set(ps.map((p,i)=>[i,[...p].reduce((s,w)=>s+(alvo.has(w)?1/df[w]:0),0)]).filter(([i,s])=>i<ult&&s>0).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0]));
+ return lista.filter((f,i)=>i>=ult||melhores.has(i))}
+const chaveF=n=>String(n).trim().toLowerCase();
+const lista=v=>Array.isArray(v)?v:[];
+function fichasDaCena(c,texto){const t=texto.toLowerCase(),f=Object.values(c.fichas||{}),perto=f.filter(x=>t.includes(chaveF(x.nome)));
+ const locais=new Set(perto.map(x=>x.local).filter(Boolean));
+ return[...new Set([...perto,...f.filter(x=>locais.has(x.local))])].slice(0,12)}
+function travas(c,r){const e=[],novas=new Map(lista(r.fichas).filter(x=>x?.nome).map(x=>[chaveF(x.nome),x]));
+ for(const n of lista(r.presentes)){const k=chaveF(n),f=c.fichas?.[k];
+  if((f?.vivo===false||(c.mortos||[]).some(m=>chaveF(m)===k))&&novas.get(k)?.vivo!==true)e.push(n+' está morto e não pode agir nem aparecer vivo')}
+ for(const n of lista(r.itensUsados))if(!c.p.itens.some(i=>!i.destruido&&igual(i.nome,n)))e.push('o personagem não tem "'+n+'" em condição de uso');
+ return e}
+function risco(c,r){const turno=c.log.length;
+ return lista(r.fichas).some(x=>{const f=x?.nome&&c.fichas?.[chaveF(x.nome)];return x?.vivo===false||f&&(x.vivo===true&&f.vivo===false||x.local&&f.local&&x.local!==f.local)})
+  ||lista(r.presentes).some(n=>{const f=c.fichas?.[chaveF(n)];return f&&turno-f.visto>16})}
+function anotar(c,r){c.fichas||={};
+ for(const x of lista(r.fichas)){if(!x?.nome)continue;const k=chaveF(x.nome),f=c.fichas[k]||={nome:String(x.nome),vivo:true,visto:c.log.length};
+  for(const a of ['tipo','estado','local'])if(x[a])f[a]=String(x[a]).slice(0,120);if(typeof x.vivo==='boolean')f.vivo=x.vivo}
+ for(const n of lista(r.presentes)){const f=c.fichas[chaveF(n)];if(f)f.visto=c.log.length}}
+async function narrar(c,acao){let aviso='';
+ for(let n=0;n<3;n++){
+  const r=await gemini(sistema(c,acao)+aviso,[],r=>r.narracao);
+  let erros=travas(c,r);
+  if(!erros.length&&risco(c,r)){
+   const el=document.querySelector?.('.espera');if(el)el.textContent='✦ Conferindo a coerência…';
+   const cena=String(r.narracao)+' '+JSON.stringify(lista(r.fichas)),ref=cena+' '+acao;
+   const v=await gemini(`Você é revisor de continuidade de um RPG. Aponte só contradições reais entre a NOVA CENA e o que já é verdade. Mudanças explicadas na cena não são contradição. Só JSON {"contradiz":false,"motivo":""}
+LEIS DO MUNDO: ${c.meta.canone||'nenhuma'}
+FICHAS: ${JSON.stringify(fichasDaCena(c,ref))}
+ACONTECIMENTOS: ${JSON.stringify(relevantes(c.cronica,ref,8,2))}
+AÇÃO: ${acao}
+NOVA CENA: ${cena}`,[],v=>typeof v.contradiz==='boolean',['gemini-3.5-flash-lite']);
+   if(v.contradiz)erros=[v.motivo]}
+  if(!erros.length)return r;
+  aviso=`\nSUA RESPOSTA ANTERIOR FOI REJEITADA: ${erros.join('; ')}. Reescreva sem isso.`}
+ throw Error('A cena continuou contradizendo o que já aconteceu. Tente de novo ou mude a ação.')}
+const passado=c=>c.cronica||=c.log.filter(l=>l.q==='mestre').map(l=>l.t.slice(0,240));
 async function turno(acao,mostra){
  const c=C();if(busy)return;
  busy=true;msg='';c.pend={acao,mostra};save();render();
  try{
-  const r=await gemini(sistema(c,acao),[],r=>r.narracao);
+  passado(c);
+  const r=await narrar(c,acao);
   const p=c.p;
   const ents=(Array.isArray(r.entidades)?r.entidades:[]).filter(x=>x?.nome).slice(0,4).map(x=>({nome:String(x.nome),tipo:String(x.tipo||''),visual:String(x.visual||'')}));
   c.ents||=[];for(const x of ents)if(!c.ents.some(y=>y.nome===x.nome))c.ents.push(x);
+  anotar(c,r);c.cronica.push(String(r.acontecimento||String(r.narracao).slice(0,240)));
   c.log.push({q:'eu',t:mostra},{q:'mestre',t:String(r.narracao),e:ents});
   const doTeste=acao.startsWith('RESULTADO');let dh=+r.hp||0;if(doTeste&&dh<0)dh=0;p.hp=Math.max(0,Math.min(p.hpMax,p.hp+dh));p.xp+=+r.xp||0;p.dinheiro=Math.max(0,p.dinheiro+(+r.dinheiro||0));
   while(p.hp>0&&p.xp>=p.nivel*100){p.xp-=p.nivel*100;p.nivel++;p.hpMax+=4;p.hp+=4}
@@ -157,7 +202,7 @@ async function turno(acao,mostra){
   if(r.resumo)c.resumo=String(r.resumo);if(r.arco)c.arcos.push(String(r.arco));
   if(r.tipoCena)c.cenas=[...c.cenas||[],String(r.tipoCena)].slice(-6);
   c.morto=p.hp<=0;c.entrada=false;c.pend=!c.morto&&r.teste&&A.includes(r.teste.atributo)?{teste:r.teste}:null;draft='';
- }catch(e){msg='O mestre não respondeu. Sua ação foi guardada: tente de novo. '+(e?.message||'')}
+ }catch(e){msg='Não foi possível narrar. Sua ação foi guardada. '+(e?.message||'')}
  busy=false;save();render()}
 
 function rolar(){
@@ -263,6 +308,8 @@ Galeria(){const c=C(),p=c.p,novo={nome:''};c.imgs||={};
 'Linha do tempo'(){const c=C();return[h('h2',{textContent:'Resumo'}),h('p',{textContent:c.resumo||'A história ainda não começou.'}),
  c.arcos.map((a,i)=>h('div',{className:'box',textContent:`Arco ${i+1}: ${a}`})),
  h('h2',{textContent:'Regras do mundo'}),field(c.meta,'canone','Fatos que o mestre nunca pode contradizer (um por linha)','area'),btn(busy?'Escrevendo…':'Completar com o mestre',definirMundo),
+ h('h2',{textContent:'Acontecimentos (cânone)'}),h('ol',{},passado(c).map(f=>h('li',{textContent:f}))),
+ h('h2',{textContent:'Fichas'}),h('ul',{},Object.values(c.fichas||{}).map(f=>h('li',{textContent:[f.nome,f.vivo===false?'morto':'',f.estado,f.local].filter(Boolean).join(' · ')}))),
  h('h2',{textContent:'Fatos canônicos'}),h('ul',{},c.fatos.map(f=>h('li',{textContent:f}))),
  h('h2',{textContent:'Checkpoints'}),btn('Criar checkpoint',()=>{const{cps,imgs,est,...s}=c;cps.push(JSON.stringify(s));if(cps.length>3)cps.shift();save();render()},'p'),
  c.cps.map((s,i)=>h('div',{className:'box'},`Checkpoint ${i+1} (${JSON.parse(s).log.length/2} turnos) `,btn('Restaurar',e=>{const b=e.target;if(b.textContent==='Restaurar')return b.textContent='Confirmar: perde o que veio depois';S.slots[S.cur]={...JSON.parse(s),cps:c.cps,imgs:c.imgs,est:c.est};save();go('Mesa')}))),
@@ -277,12 +324,12 @@ async function chamar(modelos,corpo){const key=chave('mesa_gemini');if(!key)thro
   if(![404,429,503].includes(r.status))break}
  if(!r.ok)throw Object.assign(Error(r.status===429?'Limite de uso atingido. Espere um pouco e tente de novo.':`Gemini respondeu com erro ${r.status}. Confira sua chave em Ajustes.`),{final:[400,401,403,404].includes(r.status)});
  return r.json()}
-async function gemini(prompt,imgs=[],valido=r=>r){
- for(let n=0;;n++){try{const r=await pedir(prompt,imgs);if(!r||!valido(r))throw Error('Resposta incompleta do Gemini.');return r}
+async function gemini(prompt,imgs=[],valido=r=>r,modelos=['gemini-3.8-flash','gemini-3.5-flash-lite']){
+ for(let n=0;;n++){try{const r=await pedir(prompt,imgs,modelos);if(!r||!valido(r))throw Error('Resposta incompleta do Gemini.');return r}
   catch(e){if(e.final||n>=3)throw e;
    const el=document.querySelector?.('.espera');if(el)el.textContent=`✦ Falhou, tentando de novo (${n+1} de 3)…`;
    await new Promise(ok=>setTimeout(ok,globalThis.PAUSA??2000*2**n))}}}
-async function pedir(prompt,imgs){const j=await chamar(['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt},...imgs.map(u=>({inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}))]}],generationConfig:{responseMimeType:'application/json'}});
+async function pedir(prompt,imgs,modelos){const j=await chamar(modelos,{contents:[{role:'user',parts:[{text:prompt},...imgs.map(u=>({inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}))]}],generationConfig:{responseMimeType:'application/json'}});
  const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
  if(!t)throw Error('O Gemini bloqueou ou não completou a resposta. Tente reescrever a ação.');
  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
