@@ -30,7 +30,7 @@ h2{color:var(--y);font-size:1.7rem;line-height:1.2;border-bottom:3px solid var(-
 .me{background:var(--y);color:var(--bg);font-weight:600;margin-left:2rem}
 small{color:var(--mut)}
 main>small{display:block;position:sticky;top:0;z-index:2;background:var(--y);color:var(--bg);font-weight:800;padding:.4rem .6rem}
-.pic{width:100%;aspect-ratio:1;object-fit:cover;border:3px solid var(--y);display:grid;place-items:center;font:3rem Anton,Impact,sans-serif;color:var(--y);background:repeating-radial-gradient(circle,transparent 0 7px,#e8b93c33 7px 10px)}
+.pic{width:100%;aspect-ratio:1;object-fit:cover;border:3px solid var(--y);display:grid;place-items:center;font:3rem Anton,Impact,sans-serif;color:var(--y);background:repeating-radial-gradient(circle,transparent 0 7px,color-mix(in srgb,var(--y) 20%,transparent) 7px 10px)}
 .fig{display:inline-block;width:calc(50% - .4rem);margin:.2rem;vertical-align:top;text-align:center;font-size:.8rem}
 details>.pic{max-width:12rem}
 .aviso{position:fixed;left:.7rem;right:.7rem;bottom:calc(env(safe-area-inset-bottom,0px) + 5rem);z-index:8;background:var(--ink);color:var(--bg);font-weight:600;padding:.7rem;border:3px solid var(--y)}
@@ -63,13 +63,13 @@ let pj={nome:'',idade:'',aparencia:'',historia:'',raca:'',classe:''};
 function criar(){
  if(!pj.nome||!nova.cenario){msg='Preencha ao menos o cenário e o nome do personagem.';return render()}
  S.slots.push({meta:{...nova,nome:nova.nome||nova.cenario.slice(0,30)},p:{...pj,nivel:1,xp:0,attrs:[10,10,10,10,10,10,10],hp:10,hpMax:10,dinheiro:10,reputacao:'desconhecido',habilidades:'',condicoes:'',relacoes:'',anotacoes:'',itens:[]},racas:[],log:[],fatos:[],resumo:'',arcos:[],cps:[],pend:null});
- S.cur=S.slots.length-1;save();go('Ficha')}
+ S.cur=S.slots.length-1;C().est=S.est;delete S.est;save();go('Ficha')}
 
 const txt=v=>Array.isArray(v)?v.join(', '):String(v??'');
 async function criarMundo(){
  if(busy)return;busy=true;msg='';render();
  try{
-  const r=await gemini(`Crie, em ${S.cfg.idioma}, um cenário e uma história originais e específicos para um RPG de texto. Ideia do jogador (vazia = surpreenda): ${S.ideia||''}. Violência ${nova.violencia}. Evite: ${nova.limites||'nada informado'}. Depois ofereça 4 personagens jogáveis bem diferentes, cada um com um motivo pessoal ligado à história. Seja original: não repita premissa, ambientação, nomes nem tipo de gancho destes mundos já criados: ${S.feitos.join(' | ')||'nenhum'}. Seja conciso. Só JSON: {"nome":"","genero":"","tom":"","cenario":"o que todos sabem","gancho":"como a aventura começa","segredo":"trama oculta, antagonista e revelações","racas":[{"nome":"","descricao":"","aparencia":"","bonus":"","tracos":"","habilidades":"","mundo":""}],"personagens":[{"nome":"","idade":"","raca":"","classe":"","aparencia":"","historia":"","habilidades":"","attrs":[7 números de 8 a 16 na ordem ${A.join(', ')}],"itens":[{"nome":"","tipo":"","descricao":"","peso":1,"dano":"","protecao":0}]}]}`);
+  const r=await gemini(`Crie, em ${S.cfg.idioma}, um cenário e uma história originais e específicos para um RPG de texto. Ideia do jogador (vazia = surpreenda): ${S.ideia||''}. Violência ${nova.violencia}. Evite: ${nova.limites||'nada informado'}. Depois ofereça 4 personagens jogáveis bem diferentes, cada um com um motivo pessoal ligado à história. Seja original: não repita premissa, ambientação, nomes nem tipo de gancho destes mundos já criados: ${S.feitos.join(' | ')||'nenhum'}. Estética desejada: ${S.est?.clima||'livre'}. Seja conciso. Só JSON: {"nome":"","genero":"","tom":"","cenario":"o que todos sabem","gancho":"como a aventura começa","segredo":"trama oculta, antagonista e revelações","racas":[{"nome":"","descricao":"","aparencia":"","bonus":"","tracos":"","habilidades":"","mundo":""}],"personagens":[{"nome":"","idade":"","raca":"","classe":"","aparencia":"","historia":"","habilidades":"","attrs":[7 números de 8 a 16 na ordem ${A.join(', ')}],"itens":[{"nome":"","tipo":"","descricao":"","peso":1,"dano":"","protecao":0}]}]}`);
   if(!r||!r.cenario||!r.personagens?.length)throw 0;
   S.mundo=r;S.feitos=[...S.feitos,txt(r.nome)+': '+txt(r.gancho).slice(0,120)].slice(-10);delete S.rasc;save();
  }catch(e){msg='Não consegui criar o mundo agora. '+(e?.message||'Tente de novo.')}
@@ -81,7 +81,7 @@ function monta(x){
  return p}
 function escolher(x){const w=S.mundo,p=monta(x);
  S.slots.push({meta:{...nova,nome:txt(w.nome),genero:txt(w.genero),tom:txt(w.tom),cenario:txt(w.cenario)+' '+txt(w.gancho),segredo:txt(w.segredo)},p,elenco:(w.personagens||[]).filter(e=>txt(e.nome)!==p.nome),racas:(w.racas||[]).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,txt(v)]))),log:[],fatos:[],resumo:'',arcos:[],cps:[],pend:null});
- S.cur=S.slots.length-1;delete S.mundo;save();go('Mesa')}
+ S.cur=S.slots.length-1;C().est=S.est;delete S.est;delete S.mundo;save();go('Mesa')}
 let sub={nome:'',raca:'',classe:'',historia:''};
 function assumir(x){const c=C(),p=monta(x);if(!p.nome.trim()){msg='Dê um nome ao novo personagem.';return render()}
  (c.mortos||=[]).push(c.p.nome);c.fatos.push(c.p.nome+' morreu.');c.elenco=(c.elenco||[]).filter(e=>e!==x);
@@ -123,7 +123,7 @@ function figura(nome,tipo,visual){return h('div',{className:'fig'},pic(nome),h('
 function sistema(c,acao){
  const words=(acao+' '+c.log.slice(-2).map(l=>l.t).join(' ')).toLowerCase().match(/\p{L}{4,}/gu)||[];
  const rel=c.fatos.map((f,i)=>({f,s:words.filter(w=>f.toLowerCase().includes(w)).length+i/c.fatos.length})).sort((a,b)=>b.s-a.s).slice(0,40).map(x=>x.f);
- const {cps,log,fatos,imgs,elenco,cenas,...resto}=c;
+ const {cps,log,fatos,imgs,elenco,cenas,est,...resto}=c;
  return `Você é o mestre de um RPG de mesa por texto. Escreva em ${S.cfg.idioma}, ritmo ${S.cfg.ritmo}.
 NARRAÇÃO: segunda pessoa, parágrafos curtos, detalhes sensoriais concretos e específicos, sem clichês. NPCs têm voz, desejo e segredo próprios. Nunca decida ações, pensamentos ou falas do jogador. Mostre consequências. Termine numa situação clara que peça ação, sem listar opções.
 Respeite tom, violência e limites da campanha. Revele segredos aos poucos. meta.segredo, se existir, é a trama oculta: siga-a sem contá-la diretamente. Não contradiga o cânone sem explicação na história.
@@ -131,6 +131,7 @@ REGRAS: toda ação do jogador tem consequência concreta, boa ou ruim; nada de 
 VARIEDADE: tipos das últimas cenas: ${(c.cenas||[]).join(', ')||'nenhum'}. Não repita o tipo das duas últimas salvo se a ação exigir. Começos já usados (não imite): ${log.filter(l=>l.q==='mestre').slice(-5).map(l=>l.t.slice(0,60)).join(' | ')}. Evite repetir imagens, reviravoltas, nomes e bordões; alterne tensão, respiro, humor e descoberta sem sair do tom da campanha.
 Se a ação for uma pergunta sobre o passado, resuma fielmente o registrado, sem avançar a cena.
 Responda SOMENTE JSON: {"narracao":"","teste":null ou {"atributo":"um de ${A.join(', ')}","cd":15,"bonus":0,"motivo":"","dano":"1d6 ou vazio","perigo":"dados ou vazio","seSucesso":"","seFracasso":""},"tipoCena":"combate, conversa, exploração, mistério, perseguição, dilema ou descanso","hp":0,"xp":0,"dinheiro":0,"entidades":[{"nome":"","tipo":"NPC, criatura ou objeto","visual":"aparência em poucas palavras"}] (só personagens, criaturas e objetos importantes que apareceram nesta cena),"novosItens":[{"nome":"","tipo":"","descricao":"","raridade":"","peso":1,"dano":"","protecao":0,"usos":"","efeitos":"","preco":0}],"removerItens":[],"condicoes":"lista completa ou null","relacoes":"lista completa ou null","reputacao":null,"fatos":["NPCs, locais, missões, promessas, dívidas, inimigos novos"],"resumo":"resumo curto atualizado da campanha","arco":"resumo do arco se acabou de encerrar, senão vazio"}
+ESTÉTICA DA CAMPANHA (guie ambientação, descrições e clima, sem repetir as mesmas imagens): ${est?.clima||'livre'}
 ESTADO: ${JSON.stringify(resto)}
 CÂNONE RELEVANTE: ${JSON.stringify(rel)}
 CENAS RECENTES: ${JSON.stringify(log.slice(-8))}
@@ -167,12 +168,35 @@ function rolar(){
  turno('RESULTADO DE TESTE ('+t.motivo+'): '+txt,'🎲 '+txt)}
 
 const ROT={nome:'Nome',idade:'Idade',raca:'Raça',classe:'Arquétipo',aparencia:'Aparência',historia:'História',tipo:'Tipo',descricao:'Descrição',raridade:'Raridade',peso:'Peso',dano:'Dano',protecao:'Proteção',usos:'Usos',efeitos:'Efeitos',preco:'Preço'};
-const NOME={'Linha do tempo':'História'},MAIS=['Raças','Linha do tempo','Regras','Ajustes'];
+const NOME={'Linha do tempo':'História'},MAIS=['Estética','Raças','Linha do tempo','Regras','Ajustes'];
+function cores(px){
+ const hs=Array(24).fill(0),ss=Array(24).fill(0);let n=0,sat=0;
+ for(let i=0;i<px.length;i+=4){const r=px[i]/255,g=px[i+1]/255,b=px[i+2]/255,M=Math.max(r,g,b),m=Math.min(r,g,b),c=M-m,l=(M+m)/2;n++;
+  if(c<.12||l<.12||l>.92)continue;const hue=(((M===r?(g-b)/c:M===g?(b-r)/c+2:(r-g)/c+4)*60)+360)%360,k=Math.floor(hue/15),sv=c/(1-Math.abs(2*l-1));hs[k]+=c;ss[k]+=sv*c;sat+=c}
+ const k=hs.indexOf(Math.max(...hs)),cinza=sat/n<.03,hue=k*15+7,sv=cinza?0:Math.round(Math.max(.45,Math.min(.85,ss[k]/hs[k]))*100);
+ return{'--bg':`hsl(${hue} ${cinza?0:18}% 6%)`,'--y':`hsl(${hue} ${sv}% 66%)`,'--ink':`hsl(${hue} ${cinza?0:45}% 90%)`,'--mut':`hsl(${hue} ${cinza?0:28}% 68%)`}}
+async function calibrar(e){
+ const cv=h('canvas',{width:64,height:64*e.imgs.length}),x=cv.getContext('2d');
+ for(const[i,u]of e.imgs.entries()){const im=new Image();im.src=u;await im.decode();x.drawImage(im,0,i*64,64,64)}
+ e.cores=cores(x.getImageData(0,0,64,cv.height).data)}
+async function lerClima(alvo){const e=alvo.est;if(busy)return;busy=true;msg='';render();
+ try{const r=await gemini(`Estas imagens são referências de estética para uma campanha de RPG. Descreva em até 80 palavras, em ${S.cfg.idioma}, o clima, a ambientação, os temas, a luz e o ritmo que elas sugerem. Não cite obras, personagens, artistas nem pessoas reais. Só JSON {"clima":""}`,e.imgs);e.clima=String(r.clima||'');save()}catch(x){msg='Não consegui ler o clima. '+x.message}
+ busy=false;render()}
+function esteticaUI(alvo){const e=alvo.est||{imgs:[],clima:''};
+ const inp=h('input',{type:'file',accept:'image/*',multiple:true,onchange:async()=>{try{for(const f of [...inp.files].slice(0,4-e.imgs.length))e.imgs.push(await encolhe(f));await calibrar(e);alvo.est=e;save()}catch(x){msg='Escolha imagens válidas.'}render()}});
+ return h('div',{},h('p',{textContent:'Envie até 4 imagens. Elas definem as cores do jogo e, se você quiser, o clima da narração.'}),
+  e.imgs.length<4&&h('label',{},'Imagens de referência',inp),
+  h('div',{},e.imgs.map((u,i)=>h('div',{className:'fig'},h('img',{className:'pic',src:u.startsWith('data:image/')?u:'',alt:'referência '+(i+1)}),btn('Remover',async()=>{e.imgs.splice(i,1);if(e.imgs.length)await calibrar(e);else delete e.cores;save();render()})))),
+  e.imgs.length>0&&btn(busy?'Lendo…':'Ler o clima com Gemini',()=>lerClima(alvo),'p'),
+  e.clima&&field(e,'clima','Clima da campanha (pode editar)','area'),
+  alvo.est&&btn('Voltar ao visual padrão',()=>{delete alvo.est;save();render()}))}
 const V={
+'Estética'(){return[h('h2',{textContent:'Estética da campanha'}),esteticaUI(C())]},
 'Mais'(){return MAIS.map(t=>btn(NOME[t]||t,()=>go(t),'largo'))},
 'Início'(){return[h('h1',{textContent:'Mestre de Mesa'}),
  !chave('mesa_gemini')&&h('div',{className:'box'},'Para jogar, primeiro cole sua chave do Gemini.',btn('Configurar chave',()=>go('Ajustes'),'p')),
  S.slots.map((c,i)=>{const del=btn('Excluir',()=>{if(del.textContent==='Excluir')return del.textContent='Confirmar exclusão';S.slots.splice(i,1);S.cur=null;save();render()});return h('div',{className:'box'},c.meta.nome+' · '+c.p.nome+' ',btn('Continuar',()=>{S.cur=i;save();go('Mesa')},'p'),' ',del)}),
+ h('details',{className:'box',open:!!S.est},h('summary',{textContent:'Definir a estética com imagens'}),esteticaUI(S)),
  mundoUI(),
  h('details',{className:'box'},h('summary',{textContent:'Criar tudo do meu jeito'}),
  h('div',{className:'g'},field(nova,'nome','Nome da campanha'),field(nova,'genero','Gênero'),field(nova,'tom','Tom'),field(nova,'violencia','Violência',['leve','moderada','intensa']),field(nova,'duracao','Duração',['aventura única','campanha curta','campanha longa'])),
@@ -209,8 +233,8 @@ Galeria(){const c=C(),p=c.p,novo={nome:''};c.imgs||={};
 'Linha do tempo'(){const c=C();return[h('h2',{textContent:'Resumo'}),h('p',{textContent:c.resumo||'A história ainda não começou.'}),
  c.arcos.map((a,i)=>h('div',{className:'box',textContent:`Arco ${i+1}: ${a}`})),
  h('h2',{textContent:'Fatos canônicos'}),h('ul',{},c.fatos.map(f=>h('li',{textContent:f}))),
- h('h2',{textContent:'Checkpoints'}),btn('Criar checkpoint',()=>{const{cps,imgs,...s}=c;cps.push(JSON.stringify(s));if(cps.length>3)cps.shift();save();render()},'p'),
- c.cps.map((s,i)=>h('div',{className:'box'},`Checkpoint ${i+1} (${JSON.parse(s).log.length/2} turnos) `,btn('Restaurar',e=>{const b=e.target;if(b.textContent==='Restaurar')return b.textContent='Confirmar: perde o que veio depois';S.slots[S.cur]={...JSON.parse(s),cps:c.cps,imgs:c.imgs};save();go('Mesa')}))),
+ h('h2',{textContent:'Checkpoints'}),btn('Criar checkpoint',()=>{const{cps,imgs,est,...s}=c;cps.push(JSON.stringify(s));if(cps.length>3)cps.shift();save();render()},'p'),
+ c.cps.map((s,i)=>h('div',{className:'box'},`Checkpoint ${i+1} (${JSON.parse(s).log.length/2} turnos) `,btn('Restaurar',e=>{const b=e.target;if(b.textContent==='Restaurar')return b.textContent='Confirmar: perde o que veio depois';S.slots[S.cur]={...JSON.parse(s),cps:c.cps,imgs:c.imgs,est:c.est};save();go('Mesa')}))),
  h('h2',{textContent:'Eventos'}),c.log.map((l,i)=>h('details',{},h('summary',{textContent:`${i+1}. ${l.t.slice(0,60)}`}),h('div',{className:'t',textContent:l.t}))),
  h('h2',{textContent:'Backup'}),btn('Baixar arquivo da campanha',()=>{h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(c)],{type:'application/json'})),download:'campanha.json'}).click()},'p'),]},
 'Regras'(){return[h('h2',{textContent:'Regras'}),h('ul',{},['Toda ação tem consequência, boa ou ruim.','Quando há risco, o jogo mostra o que está em jogo antes de você rolar.','Teste: d20 + modificador do atributo + bônus, contra a dificuldade (CD).','Igual ou acima da CD é sucesso. Até 3 abaixo é sucesso parcial, com custo. Abaixo disso é fracasso.','Falha em situação perigosa causa dano (metade no parcial). Sua proteção reduz o dano, no mínimo 1.','Com 0 PV o personagem morre e você escolhe outro para continuar no mesmo mundo.'].map(x=>h('li',{textContent:x})))]},
@@ -222,13 +246,15 @@ async function chamar(modelos,corpo){const key=chave('mesa_gemini');if(!key)thro
   if(![404,429,503].includes(r.status))break}
  if(!r.ok)throw Error(r.status===429?'Limite de uso atingido. Espere um pouco e tente de novo.':`Gemini respondeu com erro ${r.status}. Confira sua chave em Ajustes.`);
  return r.json()}
-async function gemini(prompt){const j=await chamar(['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}});
+async function gemini(prompt,imgs=[]){const j=await chamar(['gemini-3.8-flash','gemini-3.5-flash-lite'],{contents:[{role:'user',parts:[{text:prompt},...imgs.map(u=>({inlineData:{mimeType:'image/jpeg',data:u.split(',')[1]}}))]}],generationConfig:{responseMimeType:'application/json'}});
  const t=(j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
  if(!t)throw Error('O Gemini bloqueou ou não completou a resposta. Tente reescrever a ação.');
  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
 let visto='';
 function render(){
  document.documentElement.style.setProperty('--fs',Math.max(14,Math.min(28,S.cfg.fs||18))+'px');
+ const tema=(C()?C().est:S.est)?.cores,st=document.documentElement.style;
+ for(const k of ['--bg','--y','--ink','--mut'])tema?.[k]?st.setProperty(k,tema[k]):st.removeProperty?.(k);
  if(!C()&&!['Regras','Ajustes'].includes(tab))tab='Início';
  const tabs=C()?['Início','Mesa','Ficha','Galeria','Mais']:['Início','Regras','Ajustes'];
  const ativa=t=>t===tab||t==='Mais'&&C()&&MAIS.includes(tab);
